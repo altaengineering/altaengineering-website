@@ -80,7 +80,7 @@ STORAGE_QUOTA_GB = "100"
 # Gesendet wird nur, wenn der Schluessel RESEND_API_KEY gesetzt ist (Kapitel 21.2 des Entwicklerhandbuchs).
 NOTIFY_EMAILS = "info@alta-engineering.ch"
 # Absender der Benachrichtigungen. Muss zur bei Resend bestaetigten Domain alta-engineering.ch gehoeren.
-RESEND_FROM_EMAIL = "Alta Website <website@alta-engineering.ch>"
+RESEND_FROM_EMAIL = "Alta Website <info@alta-engineering.ch>"
 
 # Weitere Websites, die den oeffentlichen Sicherheitscheck (/api/security-check) aufrufen duerfen,
 # durch Komma getrennt. underpressure.ch zeigt den Check als Live-Demo (Michael Kueng, mit Erlaubnis
