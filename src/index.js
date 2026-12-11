@@ -169,15 +169,63 @@ async function sendMail(env, { to, subject, text, replyTo }) {
         ...(replyTo ? { reply_to: replyTo } : {}),
       }),
     });
+    const body = await res.text();
+    let id = "";
+    try { id = JSON.parse(body).id || ""; } catch {}
+    await logMail(env, { to, subject, status: res.status, id, error: res.ok ? "" : body.slice(0, 500) });
     if (!res.ok) {
-      console.error("Resend-Versand fehlgeschlagen:", res.status, await res.text());
+      console.error("Resend-Versand fehlgeschlagen:", res.status, body);
       return false;
     }
     return true;
   } catch (e) {
     console.error("Resend-Versand fehlgeschlagen:", e);
+    await logMail(env, { to, subject, status: 0, id: "", error: String(e).slice(0, 500) });
     return false;
   }
+}
+
+// Versandprotokoll (KV REQUESTS, Schluessel stat:mail-log, letzte 30 Mails). Damit laesst sich
+// nachvollziehen, ob Resend eine Mail angenommen hat und was danach passiert ist (zugestellt,
+// abgewiesen, ...), ohne ins Resend-Konto zu muessen:
+//   wrangler kv key get --binding REQUESTS stat:mail-log --remote
+const MAIL_LOG_KEY = "stat:mail-log";
+async function logMail(env, entry) {
+  try {
+    const list = JSON.parse((await env.REQUESTS.get(MAIL_LOG_KEY)) || "[]");
+    list.unshift({ at: new Date().toISOString(), ...entry, to: [].concat(entry.to).join(", "), subject: String(entry.subject || "").slice(0, 120) });
+    await env.REQUESTS.put(MAIL_LOG_KEY, JSON.stringify(list.slice(0, 30)));
+  } catch (e) {
+    console.error("Mail-Protokoll fehlgeschlagen:", e);
+  }
+}
+
+// Fragt bei Resend den Zustellstatus (last_event) der letzten angenommenen Mails ab und traegt ihn
+// ins Protokoll ein. Laeuft im naechtlichen Cron und ueber /api/request-access/mailstatus.
+async function refreshMailLog(env) {
+  if (!env.RESEND_API_KEY) return;
+  const list = JSON.parse((await env.REQUESTS.get(MAIL_LOG_KEY)) || "[]");
+  let changed = false;
+  for (const e of list.slice(0, 10)) {
+    if (!e.id || ["delivered", "bounced", "complained"].includes(e.lastEvent)) continue;
+    try {
+      const r = await fetch("https://api.resend.com/emails/" + e.id, {
+        headers: { Authorization: `Bearer ${env.RESEND_API_KEY}` },
+      });
+      const t = await r.text();
+      if (r.ok) {
+        e.lastEvent = JSON.parse(t).last_event || "";
+      } else {
+        e.lastEvent = "abfrage " + r.status + ": " + t.slice(0, 200);
+      }
+      e.checkedAt = new Date().toISOString();
+      changed = true;
+    } catch (err) {
+      e.lastEvent = "abfrage fehlgeschlagen: " + String(err).slice(0, 200);
+      changed = true;
+    }
+  }
+  if (changed) await env.REQUESTS.put(MAIL_LOG_KEY, JSON.stringify(list));
 }
 
 // Themen der Kontaktanfragen (Schluessel kommen vom Formular auf der Website).
@@ -336,6 +384,13 @@ export default {
     // 3D-Ansicht fuer Freigabe-Links ohne Login (/share/<id>/3d und /share/<id>/a/...), siehe
     // src/share-view.js. Muss vor der allgemeinen Freigabe-Seite stehen, sonst fangen deren Block
     // auch diese Unterpfade ab.
+    // Zustellstatus der letzten Benachrichtigungsmails bei Resend nachfragen (siehe refreshMailLog).
+    // Liefert bewusst keine Inhalte zurueck; das Protokoll selbst liegt nur in der KV.
+    if (url.pathname === "/api/request-access/mailstatus" && request.method === "GET") {
+      await refreshMailLog(env);
+      return new Response(JSON.stringify({ ok: true }), { headers: { "Content-Type": "application/json" } });
+    }
+
     if (isShareViewPath(url.pathname)) {
       return handleShareView(request, env, shareIsUsable);
     }
@@ -1106,6 +1161,7 @@ export default {
   // Cron-Trigger (siehe [triggers] in wrangler.toml): taegliche Sicherung der KV-Daten nach B2.
   // Ein Fehlschlag steht im Aktivitaets-Log (Wer: "system") und geht per Mail an die Admins.
   async scheduled(event, env, ctx) {
+    try { await refreshMailLog(env); } catch (e) { console.error("Mailstatus:", e); }
     ctx.waitUntil(
       (async () => {
         try {
