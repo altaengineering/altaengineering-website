@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de-CH">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Offerten- &amp; Kalkulations-Cockpit (Demo)</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="data:,">
+<div class="demo-hinweis">Demo mit Beispieldaten. Alle Firmen und Zahlen sind erfunden. Daten bleiben in Ihrem Browser.</div>
+<header class="kopf">
+  <a class="marke" href="#/">Offerten- &amp; Kalkulations-Cockpit</a>
+  <nav aria-label="Hauptnavigation">
+    <a href="#/" data-nav="">Pipeline</a>
+    <a href="#/nachfassen" data-nav="nachfassen">Nachfassen</a>
+    <a href="#/neu" data-nav="neu">Neue Anfrage</a>
+    <a href="#/einstellungen" data-nav="einstellungen">Einstellungen</a>
+  </nav>
+</header>
+<main id="inhalt" tabindex="-1"></main>
+<div id="meldung" role="status" aria-live="polite"></div>
+<dialog id="dialog">
+  <form method="dialog">
+    <h2 id="dialog-titel"></h2>
+    <p id="dialog-text"></p>
+    <div id="dialog-felder"></div>
+    <p class="fehler" id="dialog-fehler" role="alert"></p>
+    <div class="knoepfe">
+      <button value="nein" formnovalidate>Abbrechen</button>
+      <button value="ja" class="primaer" id="dialog-ok"></button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</html>

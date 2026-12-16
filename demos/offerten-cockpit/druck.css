@@ -1,0 +1,12 @@
+
+  body { font: 10.5pt/1.5 system-ui, "Segoe UI", sans-serif; color: #111; max-width: 180mm; margin: 12mm auto; padding: 0 4mm; background: #fff; }
+  header { display: flex; justify-content: space-between; gap: 8mm; border-bottom: 2px solid #111; padding-bottom: 4mm; }
+  h1 { font-size: 16pt; margin: 10mm 0 2mm; } h3 { font-size: 10pt; margin: 7mm 0 1mm; }
+  table { border-collapse: collapse; width: 100%; margin-top: 5mm; } th, td { text-align: left; padding: 1.5mm 1mm; border-bottom: 1px solid #bbb; vertical-align: top; }
+  table.staffel { margin-top: 1mm; }
+  .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .summe td { border-bottom: none; padding: .8mm 1mm; } .summe .total td { border-top: 2px solid #111; font-weight: 650; }
+  .entwurf { border: 2px solid #a33; color: #a33; padding: 2mm 4mm; margin-top: 6mm; font-weight: 600; }
+  .klein { color: #444; font-size: 9pt; } p { white-space: pre-line; }
+  @page { size: A4; margin: 14mm; } @media print { body { margin: 0 auto; } .nur-schirm { display: none; } }
+  .demo { font-size: 9pt; color: #555; border-bottom: 1px solid #ddd; padding-bottom: 2mm; margin-bottom: 6mm; }
