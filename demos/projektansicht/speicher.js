@@ -379,7 +379,7 @@ function lies() {
   return bereit;
 }
 
-let rolleId = null;
+let rolleId = 'projektleitung';
 function benutzer() {
   try { rolleId = localStorage.getItem(ROLLE_SCHLUESSEL) ?? rolleId; } catch { /* ohne Speicher */ }
   return BENUTZER.find((b) => b.id === rolleId) ?? null;

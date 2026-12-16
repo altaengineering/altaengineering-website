@@ -62,10 +62,6 @@ function start() {
   $('#kopf').hidden = false;
   $('#benutzer').innerHTML = personen.map((p) => `<option value="${esc(p.id)}" ${p.id === ich.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
   $('#benutzer').onchange = (e) => waehle(e.target.value);
-  $('#reset').onclick = () => frage({
-    titel: 'Demo zurücksetzen', text: 'Alle Eingaben in dieser Demo werden gelöscht und die Beispieldaten wiederhergestellt.', ok: 'Zurücksetzen',
-    aktion: async () => { await zuruecksetzen(); if (location.hash !== '#/') history.replaceState(null, '', '#/'); melde('Beispieldaten wiederhergestellt.'); await route(); },
-  });
   const nav = ich.rolle === 'kunde'
     ? [['', 'Meine Projekte'], ...(kann('anfrage.erfassen') ? [['neu', 'Neue Anfrage']] : [])]
     : [['', 'Projekte'], ...(kann('system.ansehen') ? [['system', 'System']] : [])];
