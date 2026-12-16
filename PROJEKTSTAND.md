@@ -210,6 +210,15 @@ Mass, Kundenportale, Dokumentenlenkung, Datenprojekte usw., alles selbst gebaut)
 - **Suche und KI:** ein verknuepfter JSON-LD-Graph (Organisation, WebSite, WebPage, Breadcrumb, OfferCatalog mit sieben Services, FAQPage mit 13 Fragen, deckungsgleich mit dem sichtbaren Text), Kurzfakten-Block "Auf einen Blick", `llms.txt` im Wurzelordner, `robots.txt` mit ausdruecklicher Erlaubnis fuer KI-Crawler, `hreflang`, `max-snippet`.
 - Die Seite wurde mit einem einmaligen Skript aus Bausteinen erzeugt (kein Build-Schritt im Repo). Aenderungen am Text kuenftig direkt in `software.html` machen und dabei FAQ-Text und JSON-LD synchron halten.
 
+### Demos unter /demos (neu gestaltet 2026-12-16)
+
+Zwei öffentliche Demos ohne Server, Daten nur im Browser (localStorage): `demos/offerten-cockpit/` und
+`demos/projektansicht/` (Kundenportal mit Projekten). Verlinkt auf `software.html#demos`, dort mit Bildern aus `demos/bilder/`.
+- `demos/gemeinsam/`: Gestaltung (`ui.css`), Bausteine und Seitenrahmen mit Anleitung (`ui.js`), Hell/Dunkel (`theme.js`).
+- `speicher.js`: Beispieldaten und Regeln, `app.js`: Oberfläche, `projektansicht/modelle.js`: drehbare 3D-Skizzen als SVG.
+- Strenge CSP: keine Inline-Skripte und keine `style`-Attribute. Breiten und Höhen setzt `masse()` aus `data-b` und `data-h`.
+- Nach Änderungen die Nummer `?v=4` in allen Dateien unter `demos/` erhöhen, sonst zeigen Browser die alte Fassung.
+
 ## 2. Kundenportal (Cloudflare Worker)
 
 ### 2.1 Architektur

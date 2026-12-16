@@ -1,7 +1,7 @@
 // Daten und Regeln der Demo. Alles läuft im Browser und bleibt in localStorage.
-import { berechne } from './kalkulation.js';
+import { berechne } from './kalkulation.js?v=4';
 
-const SCHLUESSEL = 'demo-offerten-cockpit-v1';
+const SCHLUESSEL = 'demo-offerten-cockpit-v2';
 const UEBERGAENGE = {
   entwurf: ['versandt'],
   versandt: ['nachfassen', 'angenommen', 'abgelehnt'],
@@ -13,11 +13,18 @@ const fehler = (t) => new Error(t);
 
 const pad = (n, l = 2) => String(n).padStart(l, '0');
 const datumLokal = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const heute = () => datumLokal(new Date());
+// Beim Anlegen der Beispieldaten läuft die Uhr der Demo durch die Vergangenheit, sonst gilt der echte Tag.
+let stand = null;
+const heute = () => stand ?? datumLokal(new Date());
+const lesbar = (iso) => iso.split('-').reverse().join('.');
 function plusTage(iso, tage) {
   const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() + tage);
   return datumLokal(d);
+}
+function werktag(iso) {
+  const t = new Date(`${iso}T12:00:00`).getDay();
+  return t === 6 ? plusTage(iso, 2) : t === 0 ? plusTage(iso, 1) : iso;
 }
 const istDatum = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && plusTage(s, 0) === s;
 function text(v, name, pflicht = false) {
@@ -48,7 +55,7 @@ function lies() {
   zuruecksetzen();
 }
 
-const notiere = (a, t) => a.protokoll.unshift({ zeit: new Date().toISOString(), text: t });
+const notiere = (a, t) => a.protokoll.unshift({ zeit: stand ? `${stand}T${pad(8 + Math.min(a.protokoll.length, 9))}:${pad((a.id * 7 + a.protokoll.length * 13) % 60)}:00` : new Date().toISOString(), text: t });
 const naechsteId = () => ++db.zaehler;
 function findeAnfrage(id) {
   const a = db.anfragen.find((x) => x.id === id);
@@ -101,7 +108,9 @@ function uebersicht() {
     const status = ['angenommen', 'nachfassen', 'versandt', 'entwurf', 'abgelehnt'].find((s) => vs.some((v) => v.status === s)) ?? 'neu';
     const m = vs.find((v) => v.status === status);
     const offen = a.nachfassen.filter((n) => n.status === 'offen').map((n) => n.faellig).sort()[0] ?? null;
-    return { id: a.id, nr: a.nr, kunde: a.kunde, betreff: a.betreff, status,
+    return { id: a.id, nr: a.nr, kunde: a.kunde, betreff: a.betreff, status, eingang: a.eingang,
+      versionId: m?.id ?? null, versionNr: m?.nr ?? null, ampel: m?.ergebnis.ampel ?? 'leer', selbstkosten: m?.ergebnis.selbstkosten ?? 0,
+      versandtAm: m?.versandt_am ?? null, gueltigBis: m?.gueltig_bis ?? null, entschiedenAm: m?.entschieden_am ?? null, grund: m?.grund ?? '',
       netto: m?.ergebnis.netto ?? null, margeProzent: m?.ergebnis.margeProzent ?? null,
       naechstesNachfassen: offen, faellig: offen != null && offen <= h };
   });
@@ -118,13 +127,15 @@ function uebersicht() {
   };
 }
 
-function neueAnfrage(d, eingang = heute()) {
+function neueAnfrage(d) {
+  const eingang = heute();
   const kunde = text(d.kunde, 'Kunde', true), betreff = text(d.betreff, 'Betreff', true);
   const jahr = heute().slice(0, 4);
   const n = Math.max(0, ...db.anfragen.filter((a) => a.nr.startsWith(`O-${jahr}-`)).map((a) => Number(a.nr.slice(7))));
   const a = { id: naechsteId(), nr: `O-${jahr}-${pad(n + 1, 4)}`, kunde, betreff, ort: text(d.ort, 'Ort'), kontakt: text(d.kontakt, 'Kontakt'),
     notiz: text(d.notiz, 'Notiz'), eingang, versionen: [], nachfassen: [], protokoll: [] };
   a.versionen.push({ id: naechsteId(), anfrage_id: a.id, nr: 1, status: 'entwurf', daten: leereKalkulation(), ergebnis: null, rev: 1, versandt_am: null, gueltig_bis: null, entschieden_am: null, grund: '' });
+  if (VORLAGEN[d.vorlage]) a.versionen[0].daten.positionen = VORLAGEN[d.vorlage].positionen();
   notiere(a, `Anfrage ${a.nr} erfasst, Entwurf v1 angelegt.`);
   db.anfragen.push(a);
   return a;
@@ -168,8 +179,9 @@ function setzeStatus(id, nach, b = {}) {
     }
     Object.assign(v, { status: 'versandt', ergebnis: erg, versandt_am: h, gueltig_bis: plusTage(h, e.gueltigTage) });
     offeneHinfaellig();
-    a.nachfassen.push({ id: naechsteId(), anfrage_id: a.id, art: 'Telefon', faellig: plusTage(h, e.nachfassenTage), status: 'offen', notiz: '' });
-    notiere(a, `v${v.nr} als versandt markiert. Nachfassen geplant auf ${plusTage(h, e.nachfassenTage)}.` + (erg.ampel === 'unter_mindestmarge' ? ` Unter Mindestmarge, Begründung: ${grund}` : ''));
+    const naechstes = werktag(plusTage(h, e.nachfassenTage));
+    a.nachfassen.push({ id: naechsteId(), anfrage_id: a.id, art: 'Telefon', faellig: naechstes, status: 'offen', notiz: '' });
+    notiere(a, `v${v.nr} als versandt markiert. Nachfassen geplant auf ${lesbar(naechstes)}.` + (erg.ampel === 'unter_mindestmarge' ? ` Unter Mindestmarge, Begründung: ${grund}` : ''));
   } else if (nach === 'nachfassen') {
     v.status = 'nachfassen';
     notiere(a, `v${v.nr} steht auf Nachfassen.`);
@@ -229,42 +241,85 @@ export function fuerDruck(id) {
   return { a: sicht(a), v: mitErgebnis(v), e: structuredClone(db.einstellungen) };
 }
 
-const mat = (t, mengeProStk, chf) => ({ art: 'material', text: t, mengeProStk, einheit: 'kg', preis: Math.round(chf * 100) });
-const zeit = (t, minutenProStk, chf) => ({ art: 'zeit', text: t, minutenProStk, ansatz: chf * 100 });
-const ruest = (t, minuten, chf) => ({ art: 'ruesten', text: t, minuten, ansatz: chf * 100 });
-const neben = (t, chf, basis) => ({ art: 'neben', text: t, betrag: chf * 100, basis });
+// ---------- Vorlagen und Beispieldaten
+const mat = (t, mengeProStk, franken, einheit = 'kg') => ({ art: 'material', text: t, mengeProStk, einheit, preis: Math.round(franken * 100) });
+const zeit = (t, minutenProStk, franken) => ({ art: 'zeit', text: t, minutenProStk, ansatz: franken * 100 });
+const ruest = (t, minuten, franken) => ({ art: 'ruesten', text: t, minuten, ansatz: franken * 100 });
+const neben = (t, franken, basis) => ({ art: 'neben', text: t, betrag: Math.round(franken * 100), basis });
 const pos = (bezeichnung, menge, einheit, staffeln, zeilen) => ({ bezeichnung, menge, einheit, staffeln, zeilen });
+
+export const VORLAGEN = {
+  schweiss: { name: 'Schweisskonstruktion', text: 'Profile, Zuschnitt, Schweissen, Oberfläche', positionen: () => [pos('Schweisskonstruktion S235, grundiert', 1, 'Stk', [2, 5], [mat('Profile und Bleche S235', 320, 2.2), zeit('Zuschnitt', 90, 98), zeit('Schweissen', 540, 105), ruest('Vorrichtung einrichten', 60, 105), neben('Sandstrahlen und Grundieren', 380, 'stueck')])] },
+  serie: { name: 'Serienteil', text: 'Rüsten, kurze Stückzeit, Staffelpreise', positionen: () => [pos('Blechteil nach Zeichnung, verzinkt', 250, 'Stk', [100, 500, 1000], [mat('Blech DC01, 3 mm', 1.4, 2.1), zeit('Laser und Abkanten', 2.2, 135), ruest('Programm und Werkzeug', 90, 135), neben('Galvanisch verzinken', 1.6, 'stueck')])] },
+  konstruktion: { name: 'Konstruktion', text: 'Engineering nach Aufwand, ohne Material', positionen: () => [pos('Konstruktion und Fertigungszeichnungen', 1, 'pauschal', [], [zeit('3D-Konstruktion', 1440, 135), zeit('Zeichnungen und Stückliste', 720, 120), zeit('Prüfung', 180, 150)])] },
+};
+
+const podest = () => [pos('Podest mit Geländer, feuerverzinkt', 1, 'Stk', [], [mat('Profile und Gitterroste', 840, 2.9), zeit('Zuschnitt und Schweissen', 2760, 105), neben('Feuerverzinkung extern', 1680, 'los'), neben('Statischer Nachweis', 1450, 'los')]),
+  pos('Montage vor Ort', 1, 'pauschal', [], [zeit('Zwei Monteure, zwei Tage', 1920, 98), neben('Hebebühne und Anfahrt', 940, 'los')])];
+const gestell = (n) => [pos('Maschinengestell, spannungsarm geglüht, bearbeitet', n, 'Stk', [1, 8, 12], [mat('Rohre und Bleche S235', 410, 2.2), zeit('Schweissen', 720, 105), zeit('CNC-Fräsen', 380, 165), ruest('CNC-Programm und Aufspannung', 600, 165), neben('Glühen extern', 620, 'stueck')])];
+const wanne = (n) => [pos('Auffangwanne 1.4301, dicht geschweisst', n, 'Stk', [6, 25, 50], [mat('Blech 1.4301, 2 mm', 31, 5.6), zeit('Kanten und WIG-Schweissen', 95, 118), ruest('Einrichten', 90, 118), neben('Dichtheitsprüfung', 35, 'stueck')])];
+const konsole = (n) => [pos('Konsole S355, geschweisst, pulverbeschichtet', n, 'Stk', [24, 96, 200], [mat('Flachstahl S355', 6.4, 2.35), zeit('Laser und Abkanten', 9, 135), zeit('Schweissen', 14, 105), ruest('Vorrichtung einrichten', 180, 105), neben('Pulverbeschichtung extern', 18, 'stueck')])];
+const schutz = (n) => [pos('Schutzverkleidung mit Wartungstüren', n, 'Stk', [], [mat('Stahlblech und Polycarbonat', 1, 2350, 'Satz'), zeit('Fertigung', 1440, 105), neben('Sicherheitsschalter', 480, 'stueck')])];
+const halter = (n) => [pos('Rohrhalter verzinkt, DN 80', n, 'Stk', [100, 500, 1000], [mat('Bandstahl', 0.85, 2.1), zeit('Stanzen und Biegen', 1.4, 125), ruest('Werkzeug einbauen', 120, 125), neben('Galvanisch verzinken', 1.2, 'stueck')])];
+const foerderer = () => [pos('Rollenförderer 6 m, angetrieben', 2, 'Stk', [1, 4], [mat('Profile, Rollen und Kette', 1, 5900, 'Satz'), zeit('Rahmen fertigen', 960, 105), zeit('Montage in der Werkstatt', 1080, 98), ruest('Vorrichtung', 240, 105), neben('Getriebemotor', 1240, 'stueck'), neben('Pulverbeschichtung', 420, 'stueck')]),
+  pos('Inbetriebnahme beim Kunden', 1, 'pauschal', [], [zeit('Monteur, ein Tag', 510, 115), neben('Anfahrt und Spesen', 260, 'los')])];
+const welle = (n) => [pos('Antriebswelle 42CrMo4, geschliffen', n, 'Stk', [10, 50, 100], [mat('Rundstahl 42CrMo4', 18, 3.4), zeit('Drehen und Fräsen', 64, 145), zeit('Schleifen', 22, 155), ruest('Einrichten und Messprogramm', 210, 145), neben('Vergüten extern', 46, 'stueck')])];
+
+// tage: Eingang vor so vielen Tagen. versand, entscheid, anruf: Tage nach dem Eingang. nf: nächstes Nachfassen, Tage ab heute.
+const FAELLE = [
+  { kunde: 'Beispiel Fördertechnik AG', kontakt: 'Frau Muster', betreff: 'Rollenförderer Wareneingang', tage: 171, marge: 16, rabatt: 2, versand: 4, entscheid: ['angenommen', 22], positionen: foerderer },
+  { kunde: 'Exempel Holzsysteme AG', kontakt: 'Herr Exempel', betreff: 'Verkleidung Hobelanlage', tage: 158, marge: 18, versand: 5, entscheid: ['abgelehnt', 30, 'Preis'], positionen: () => schutz(3) },
+  { kunde: 'Demo Apparatebau AG', kontakt: 'Frau Demo', betreff: 'Auffangwannen Abfüllung', tage: 139, marge: 17, versand: 3, entscheid: ['angenommen', 15], positionen: () => wanne(30) },
+  { kunde: 'Probe Verpackungsmaschinen AG', kontakt: 'Herr Probe', betreff: 'Antriebswellen Serie 40', tage: 121, marge: 20, versand: 6, entscheid: ['angenommen', 19], positionen: () => welle(40) },
+  { kunde: 'Modell Kältetechnik AG', kontakt: 'Frau Modell', betreff: 'Grundrahmen Kälteaggregat', tage: 112, marge: 14, versand: 4, entscheid: ['abgelehnt', 26, 'Lieferzeit: Kunde brauchte die Teile in drei Wochen'], positionen: () => gestell(2) },
+  { kunde: 'Muster Anlagenservice GmbH', kontakt: 'Herr Muster', betreff: 'Konsolen Kabeltrassen', tage: 93, marge: 18, rabatt: 3, versand: 3, entscheid: ['angenommen', 12], positionen: () => konsole(120) },
+  { kunde: 'Beispiel Fördertechnik AG', kontakt: 'Frau Muster', betreff: 'Konsolen für Rollenbahn', tage: 74, marge: 15, versand: 2, entscheid: ['angenommen', 16], positionen: () => konsole(48) },
+  { kunde: 'Exempel Holzsysteme AG', kontakt: 'Herr Exempel', betreff: 'Schutzverkleidung Besäumsäge', tage: 55, marge: 15, versand: 4, entscheid: ['abgelehnt', 24, 'Projekt verschoben'], positionen: () => schutz(2) },
+  { kunde: 'Probe Verpackungsmaschinen AG', kontakt: 'Herr Probe', betreff: 'Maschinengestell Typ 3', tage: 33, marge: 17, versand: 5, anruf: [13, 'Budget ist bewilligt. Entscheid fällt nach der Sitzung der Geschäftsleitung.'], nf: 0, zweite: 5, positionen: () => gestell(4) },
+  { kunde: 'Muster Anlagenservice GmbH', kontakt: 'Herr Muster', betreff: 'Wartungspodest Siloanlage', tage: 26, marge: 15, rabatt: 3, versand: 2, anruf: [10, 'Offerte liegt beim Einkauf, zweite Offerte ist noch ausstehend.'], nf: -2, positionen: podest },
+  { kunde: 'Demo Apparatebau AG', kontakt: 'Frau Demo', betreff: 'Edelstahlwanne 1.4301', tage: 9, marge: 16, versand: 2, nf: 2, positionen: () => wanne(12) },
+  { kunde: 'Beispiel Fördertechnik AG', kontakt: 'Frau Muster', betreff: 'Rollenförderer Versandhalle', tage: 6, marge: 17, versand: 3, nf: 5, positionen: foerderer },
+  { kunde: 'Modell Kältetechnik AG', kontakt: 'Frau Modell', betreff: 'Rohrhalterungen Serie', tage: 3, marge: 15, rabatt: 8, positionen: () => halter(300), notiz: 'Wunschpreis des Kunden liegt bei CHF 8.50 pro Stück.' },
+  { kunde: 'Probe Verpackungsmaschinen AG', kontakt: 'Herr Probe', betreff: 'Antriebswellen Nachbestellung', tage: 1, marge: 20, positionen: () => welle(60) },
+];
 
 function zuruecksetzen() {
   db = { zaehler: 0, einstellungen: { ...standard }, anfragen: [] };
-  const h = heute();
-  const faelle = [
-    ['Beispiel Fördertechnik AG', 'Konsolen für Rollenbahn', -41, 'angenommen', null, 0,
-      [pos('Konsole S355, geschweisst, pulverbeschichtet', 48, 'Stk', [24, 96, 200], [mat('Flachstahl S355', 6.4, 2.35), zeit('Laser und Abkanten', 9, 135), zeit('Schweissen', 14, 105), ruest('Vorrichtung einrichten', 180, 105), neben('Pulverbeschichtung extern', 18, 'stueck')])]],
-    ['Muster Anlagenservice GmbH', 'Wartungspodest Siloanlage', -19, 'nachfassen', -2, 3,
-      [pos('Podest mit Geländer, feuerverzinkt', 1, 'Stk', [], [mat('Profile und Gitterroste', 840, 2.9), zeit('Zuschnitt und Schweissen', 2760, 105), neben('Feuerverzinkung extern', 1680, 'los'), neben('Statischer Nachweis', 1450, 'los')]),
-        pos('Montage vor Ort', 1, 'pauschal', [], [zeit('Zwei Monteure, zwei Tage', 1920, 98), neben('Hebebühne und Anfahrt', 940, 'los')])]],
-    ['Probe Verpackungsmaschinen AG', 'Maschinengestell Typ 3', -12, 'versandt', 0, 0,
-      [pos('Maschinengestell, spannungsarm geglüht, bearbeitet', 4, 'Stk', [1, 8, 12], [mat('Rohre und Bleche S235', 410, 2.2), zeit('Schweissen', 720, 105), zeit('CNC-Fräsen', 380, 165), ruest('CNC-Programm und Aufspannung', 600, 165), neben('Glühen extern', 620, 'stueck')])]],
-    ['Demo Apparatebau AG', 'Edelstahlwanne 1.4301', -6, 'versandt', 6, 0,
-      [pos('Auffangwanne 1.4301, dicht geschweisst', 12, 'Stk', [6, 25, 50], [mat('Blech 1.4301, 2 mm', 31, 5.6), zeit('Kanten und WIG-Schweissen', 95, 118), ruest('Einrichten', 90, 118), neben('Dichtheitsprüfung', 35, 'stueck')])]],
-    ['Exempel Holzsysteme AG', 'Schutzverkleidung Besäumsäge', -55, 'abgelehnt', null, 0,
-      [pos('Schutzverkleidung mit Wartungstüren', 2, 'Stk', [], [mat('Stahlblech und Polycarbonat', 1, 2350), zeit('Fertigung', 1440, 105), neben('Sicherheitsschalter', 480, 'stueck')])]],
-    ['Modell Kältetechnik AG', 'Rohrhalterungen Serie', -3, 'entwurf', null, 8,
-      [pos('Rohrhalter verzinkt, DN 80', 300, 'Stk', [100, 500, 1000], [mat('Bandstahl', 0.85, 2.1), zeit('Stanzen und Biegen', 1.4, 125), ruest('Werkzeug einbauen', 120, 125), neben('Galvanisch verzinken', 1.2, 'stueck')])]],
-  ];
-  for (const [kunde, betreff, tage, ziel, nf, rabatt, positionen] of faelle) {
-    const a = neueAnfrage({ kunde, betreff, ort: 'Musterort' }, plusTage(h, tage));
-    const v = a.versionen[0];
-    speichereEntwurf(v.id, { ...leereKalkulation(), rabatt, positionen, bedingungen: 'Zahlbar 30 Tage netto. Lieferung ab Werk. Lieferzeit 6 Wochen ab Freigabe der Zeichnungen.' }, 1);
-    if (ziel === 'entwurf') continue;
-    setzeStatus(v.id, 'versandt', { begruendung: 'Beispieldaten' });
-    if (ziel === 'abgelehnt') setzeStatus(v.id, 'abgelehnt', { grund: 'Lieferzeit war zu lang.' });
-    else if (ziel !== 'versandt') setzeStatus(v.id, ziel);
-    if (nf != null) a.nachfassen.find((n) => n.status === 'offen').faellig = plusTage(h, nf);
-    v.versandt_am = plusTage(h, tage + 2);
-    v.gueltig_bis = plusTage(h, tage + 32);
-  }
+  const h = datumLokal(new Date());
+  try {
+    for (const f of FAELLE) {
+      const eingang = werktag(plusTage(h, -f.tage));
+      const am = (n) => { const t = werktag(plusTage(h, n - f.tage)); stand = t > h ? h : t; };
+      stand = eingang > h ? h : eingang;
+      const a = neueAnfrage({ kunde: f.kunde, kontakt: f.kontakt, betreff: f.betreff, ort: 'Musterort', notiz: f.notiz });
+      let v = a.versionen[0];
+      speichereEntwurf(v.id, { ...leereKalkulation(), marge: f.marge, rabatt: f.rabatt ?? 0, positionen: f.positionen(), bedingungen: 'Zahlbar 30 Tage netto. Lieferung ab Werk. Lieferzeit 6 Wochen ab Freigabe der Zeichnungen.' }, 1);
+      if (f.versand == null) continue;
+      am(f.versand);
+      setzeStatus(v.id, 'versandt', { begruendung: 'Beispieldaten' });
+      if (f.anruf) {
+        am(f.anruf[0]);
+        const n = a.nachfassen.find((x) => x.status === 'offen');
+        Object.assign(n, { status: 'erledigt', notiz: f.anruf[1] });
+        notiere(a, `Nachgefasst (${n.art}): ${n.notiz}`);
+        setzeStatus(v.id, 'nachfassen');
+        if (f.zweite) {
+          const id = neueVersion(a.id).versionen[0].id;
+          v = a.versionen.find((x) => x.id === id);
+          speichereEntwurf(id, { ...v.daten, rabatt: f.zweite }, 1);
+          am(f.anruf[0] + 1);
+          setzeStatus(id, 'versandt', { begruendung: 'Beispieldaten' });
+          setzeStatus(id, 'nachfassen');
+        }
+      }
+      if (f.entscheid) { am(f.entscheid[1]); setzeStatus(v.id, f.entscheid[0], { grund: f.entscheid[2] }); }
+      else {
+        const offen = a.nachfassen.find((x) => x.status === 'offen');
+        if (offen) offen.faellig = plusTage(h, f.nf);
+        else a.nachfassen.push({ id: naechsteId(), anfrage_id: a.id, art: 'Telefon', faellig: plusTage(h, f.nf), status: 'offen', notiz: '' });
+      }
+    }
+  } finally { stand = null; }
   sichere();
 }
 
@@ -285,7 +340,7 @@ const routen = [
     if (!ARTEN.includes(b.art)) throw fehler('Ungültige Art.');
     if (!istDatum(b.faellig)) throw fehler('Fälligkeitsdatum ungültig.');
     a.nachfassen.push({ id: naechsteId(), anfrage_id: a.id, art: b.art, faellig: b.faellig, status: 'offen', notiz: text(b.notiz, 'Notiz') });
-    notiere(a, `Nachfassen geplant: ${b.art} am ${b.faellig}.`);
+    notiere(a, `Nachfassen geplant: ${b.art} am ${lesbar(b.faellig)}.`);
     return sicht(a);
   }],
   ['POST', /^\/rechnen$/, (m, b) => berechne(b.daten, { mindestmarge: db.einstellungen.mindestmarge })],
@@ -299,7 +354,10 @@ const routen = [
   }],
   ['POST', /^\/versionen\/(\d+)\/status$/, (m, b) => setzeStatus(+m[1], b.nach, b)],
   ['GET', /^\/nachfassen$/, () => ({ heute: heute(), aktionen: db.anfragen
-    .flatMap((a) => a.nachfassen.filter((n) => n.status === 'offen').map((n) => ({ ...n, nr: a.nr, kunde: a.kunde, betreff: a.betreff })))
+    .flatMap((a) => a.nachfassen.filter((n) => n.status === 'offen').map((n) => {
+      const v = [...a.versionen].reverse().find((x) => ['versandt', 'nachfassen'].includes(x.status));
+      return { ...n, nr: a.nr, kunde: a.kunde, betreff: a.betreff, kontakt: a.kontakt, netto: v?.ergebnis.netto ?? null, versandtAm: v?.versandt_am ?? null, gueltigBis: v?.gueltig_bis ?? null };
+    }))
     .sort((x, y) => x.faellig.localeCompare(y.faellig)) })],
   ['POST', /^\/nachfassen\/(\d+)\/erledigen$/, (m, b) => {
     const [a, n] = findeAktion(+m[1]);
@@ -313,7 +371,7 @@ const routen = [
     const [a, n] = findeAktion(+m[1]);
     if (!istDatum(b.faellig)) throw fehler('Neues Datum ungültig.');
     if (b.faellig < heute()) throw fehler('Das neue Datum darf nicht in der Vergangenheit liegen.');
-    notiere(a, `Nachfassen (${n.art}) verschoben von ${n.faellig} auf ${b.faellig}.` + (text(b.grund, 'Grund') ? ` Grund: ${text(b.grund, 'Grund')}` : ''));
+    notiere(a, `Nachfassen (${n.art}) verschoben von ${lesbar(n.faellig)} auf ${lesbar(b.faellig)}.` + (text(b.grund, 'Grund') ? ` Grund: ${text(b.grund, 'Grund')}` : ''));
     n.faellig = b.faellig;
     return sicht(a);
   }],

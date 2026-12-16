@@ -67,8 +67,8 @@ export const FLAGS = {
   kunden_anfragen:        { standard: true, name: 'Kunden dürfen neue Anfragen erfassen' },
   kunden_nachrichten:     { standard: true, name: 'Kunden dürfen Nachrichten schreiben' },
   richtpreis_fuer_kunden: { standard: true, name: 'Richtpreise dürfen Kunden gezeigt werden' },
-  adapter_erp:            { standard: true, name: 'Adapter ERP' },
-  adapter_zeiterfassung:  { standard: true, name: 'Adapter Zeiterfassung' },
-  adapter_dokumente:      { standard: true, name: 'Adapter Dokumente' },
-  adapter_benachrichtigung: { standard: true, name: 'Adapter Benachrichtigungen' },
+  adapter_erp:            { standard: true, name: 'Anbindung ERP' },
+  adapter_zeiterfassung:  { standard: true, name: 'Anbindung Zeiterfassung' },
+  adapter_dokumente:      { standard: true, name: 'Anbindung Projektablage' },
+  adapter_benachrichtigung: { standard: true, name: 'Anbindung E-Mail' },
 };

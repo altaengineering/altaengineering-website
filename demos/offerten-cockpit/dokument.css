@@ -1,0 +1,29 @@
+/* Die Offerte auf Papier. Bleibt auch im Dunkelmodus weiss. */
+.blatt { --t: #17222e; --g: #566473; background: #fff; color: var(--t); font: 10.5pt/1.55 "Inter", system-ui, "Segoe UI", sans-serif; width: 100%; max-width: 210mm; margin: 0 auto; padding: clamp(20px, 5vw, 18mm); }
+.blatt .r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.blatt .kopfzeile { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 7mm; border-bottom: 2px solid var(--t); }
+.blatt .firma { display: flex; gap: 12px; align-items: center; }
+.blatt .firma b { display: block; font-size: 13pt; letter-spacing: -.01em; } .blatt .firma span { color: var(--g); font-size: 9pt; }
+.blatt .stempel { border: 2px solid #85520a; color: #85520a; font-weight: 700; font-size: 10pt; padding: 3px 12px; border-radius: 5px; transform: rotate(-3deg); }
+.blatt .stempel.angenommen { border-color: #17694a; color: #17694a; } .blatt .stempel.abgelehnt { border-color: #a6352a; color: #a6352a; }
+.blatt .adresse { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8mm; margin: 9mm 0 11mm; }
+.blatt dl { display: grid; grid-template-columns: auto auto; gap: 1px 14px; font-size: 9.5pt; align-content: start; margin: 0; } .blatt dt { color: var(--g); } .blatt dd { margin: 0; font-variant-numeric: tabular-nums; }
+.blatt h1 { font-size: 17pt; line-height: 1.25; letter-spacing: -.02em; margin: 0 0 3mm; } .blatt h3 { font-size: 10.5pt; margin: 8mm 0 1.500mm; }
+.blatt p { margin: 0; white-space: pre-line; }
+.blatt table { border-collapse: collapse; width: 100%; margin-top: 7mm; }
+.blatt th { text-align: left; font-size: 8.5pt; font-weight: 600; color: var(--g); padding: 0 6px 2mm; border-bottom: 1px solid var(--t); } .blatt th.r { text-align: right; }
+.blatt td { padding: 2.500mm 6px; border-bottom: 1px solid #dfe5eb; vertical-align: top; overflow-wrap: anywhere; } .blatt td.r { overflow-wrap: normal; }
+.blatt table.summen { width: min(100%, 82mm); margin: 4mm 0 0 auto; } .blatt .summen td { border: 0; padding: .8mm 6px; } .blatt .summen .total td { border-top: 2px solid var(--t); font-weight: 700; font-size: 12.5pt; padding-top: 2.500mm; }
+.blatt .kacheln { display: flex; flex-wrap: wrap; gap: 8px; } .blatt .kacheln div { flex: 1 1 110px; max-width: 170px; background: #f3f6f9; border-radius: 6px; padding: 8px 12px; } .blatt .kacheln span { display: block; font-size: 8.5pt; color: var(--g); } .blatt .kacheln b { font-size: 12pt; font-variant-numeric: tabular-nums; }
+.blatt .fein { font-size: 8.5pt; color: var(--g); margin-top: 5px; }
+.blatt .staffeln, .blatt .unterschrift { break-inside: avoid; }
+.blatt .unterschrift { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 14mm; } .blatt .unterschrift span { display: block; font-size: 9pt; color: var(--g); } .blatt .unterschrift i { display: block; border-bottom: 1px solid var(--t); height: 13mm; }
+
+.druckseite { margin: 0; background: #dfe5eb; font-family: system-ui, "Segoe UI", sans-serif; }
+.druckseite .blatt { box-shadow: 0 20px 50px -20px rgba(12,24,38,.4); min-height: 290mm; box-sizing: border-box; }
+.druckseite main { padding: 22px 12px 50px; }
+.leiste { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; align-items: center; padding: 11px 20px; background: #10202f; color: #c3d0dc; font-size: 13.5px; }
+.leiste button { font: inherit; font-weight: 600; color: #241800; background: #ffb020; border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+@page { size: A4; margin: 14mm; }
+@media print { .leiste { display: none; } .druckseite { background: #fff; } .druckseite main { padding: 0; } .druckseite .blatt { box-shadow: none; padding: 0; min-height: 0; max-width: none; } .blatt .kacheln div { border: 1px solid #dfe5eb; } }
+@media (max-width: 560px) { .blatt { font-size: 9.5pt; } .blatt th:nth-child(1), .blatt td:nth-child(1):not(:nth-last-child(2)) { display: none; } .blatt .unterschrift { grid-template-columns: 1fr; gap: 8mm; } }

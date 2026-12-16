@@ -1,8 +1,8 @@
 // Daten und Regeln der Demo. Alles läuft im Browser und bleibt in localStorage.
 // In einer echten Fassung prüft ein Server Rollen und Kundentrennung; hier wird das nur nachgebildet.
-import { darf, RECHTE, ROLLEN, UEBERGAENGE, STATUS_INTERN, STATUS_KUNDE, PREIS_SICHTBAR, FLAGS } from './regeln.js';
+import { darf, RECHTE, ROLLEN, UEBERGAENGE, STATUS_INTERN, STATUS_KUNDE, PREIS_SICHTBAR, FLAGS } from './regeln.js?v=4';
 
-const SCHLUESSEL = 'demo-kundenportal-projekte-v1';
+const SCHLUESSEL = 'demo-kundenportal-projekte-v2';
 const ROLLE_SCHLUESSEL = 'demo-kundenportal-projekte-rolle';
 const PL = 'projektleitung';
 const MAX_VERSUCHE = 3;
@@ -32,8 +32,8 @@ function text(v, name, pflicht = false) {
 }
 
 const BENUTZER = [
-  { id: 'kunde-a', name: 'Kunde A', rolle: 'kunde', kunde_id: 1 },
-  { id: 'kunde-b', name: 'Kunde B', rolle: 'kunde', kunde_id: 2 },
+  { id: 'kunde-a', name: 'Anna Muster', rolle: 'kunde', kunde_id: 1 },
+  { id: 'kunde-b', name: 'Beat Beispiel', rolle: 'kunde', kunde_id: 2 },
   { id: 'projektleitung', name: 'Projektleitung', rolle: PL, kunde_id: null },
   { id: 'team', name: 'Engineering-Team', rolle: 'engineering_team', kunde_id: null },
   { id: 'admin', name: 'Administration', rolle: 'admin', kunde_id: null },
@@ -86,6 +86,7 @@ function ladeKind(b, feld, id) {
   throw nichtGefunden();
 }
 
+const vomKunden = (n) => BENUTZER.find((b) => b.id === n.autor)?.rolle === 'kunde';
 function erlaubteUebergaenge(b, v) {
   return UEBERGAENGE
     .filter((u) => u.von === v.status && u.rollen.includes(b.rolle) && (!u.flag || schalter(u.flag)))
@@ -97,46 +98,53 @@ function sicht(b, v) {
     const preis = PREIS_SICHTBAR.includes(v.status) && schalter('richtpreis_fuer_kunden') && v.preis_von != null
       ? { von: v.preis_von, bis: v.preis_bis, gueltigBis: v.preis_gueltig_bis, annahmen: v.preis_annahmen } : null;
     return {
-      id: v.id, nr: v.nr, titel: v.titel, beschreibung: v.beschreibung, erstellt: v.erstellt,
+      id: v.id, nr: v.nr, titel: v.titel, beschreibung: v.beschreibung, erstellt: v.erstellt, bild: v.bild,
       status: v.status === 'richtpreis_entwurf' ? 'in_pruefung' : v.status,
       statusText: STATUS_KUNDE[v.status], hinweis: v.status === 'rueckfrage' ? v.kundenhinweis : '',
       richtpreis: preis, aktionen: erlaubteUebergaenge(b, v),
       eintraege: nachDatum(v.eintraege.filter((e) => e.sichtbar)).map(({ art, titel, datum, erledigt }) => ({ art, titel, datum, erledigt })),
       freigaben: structuredClone(v.freigaben.filter((f) => f.status !== 'entwurf')),
-      nachrichten: v.nachrichten.filter((n) => !n.intern).map((n) => ({ text: n.text, zeit: n.zeit, autor: nameVon(n.autor) })),
+      nachrichten: v.nachrichten.filter((n) => !n.intern).map((n) => ({ text: n.text, zeit: n.zeit, autor: nameVon(n.autor), kunde: vomKunden(n) })),
     };
   }
   return {
     ...structuredClone(v), statusText: STATUS_INTERN[v.status], kunde: KUNDEN[v.kunde_id],
     aktionen: erlaubteUebergaenge(b, v), eintraege: nachDatum(structuredClone(v.eintraege)),
-    nachrichten: v.nachrichten.map((n) => ({ ...n, autor: nameVon(n.autor) })),
+    nachrichten: v.nachrichten.map((n) => ({ ...n, autor: nameVon(n.autor), kunde: vomKunden(n) })),
     nachfassen: structuredClone(v.nachfassen).sort((x, y) => (y.status === 'offen') - (x.status === 'offen') || x.faellig.localeCompare(y.faellig)),
-    historie: [...v.historie].reverse().map((h) => ({ ...h, wer: nameVon(h.wer) })),
+    historie: [...v.historie].reverse().map((h) => ({ ...h, wer: nameVon(h.wer), text: STATUS_INTERN[h.nach] })),
   };
 }
 
 function liste(b) {
   if (b.rolle === 'kunde') {
     return db.vorgaenge.filter((v) => v.kunde_id === b.kunde_id).reverse().map((v) => ({
-      id: v.id, nr: v.nr, titel: v.titel, erstellt: v.erstellt, statusText: STATUS_KUNDE[v.status],
-      wartetAufSie: v.status === 'richtpreis_beim_kunden' || v.status === 'rueckfrage' || v.freigaben.some((f) => f.status === 'beim_kunden'),
+      id: v.id, nr: v.nr, titel: v.titel, erstellt: v.erstellt, bild: v.bild, beschreibung: v.beschreibung, statusText: STATUS_KUNDE[v.status],
+      status: v.status === 'richtpreis_entwurf' ? 'in_pruefung' : v.status,
+      wartet: v.status === 'richtpreis_beim_kunden' ? 'Richtpreis ansehen' : v.status === 'rueckfrage' ? 'Rückfrage beantworten' : v.freigaben.some((f) => f.status === 'beim_kunden') ? 'Stand prüfen und freigeben' : '',
+      naechster: nachDatum(v.eintraege.filter((e) => e.sichtbar && !e.erledigt)).map(({ titel, datum }) => ({ titel, datum }))[0] ?? null,
     }));
   }
   const rang = { hoch: 0, normal: 1, tief: 2 };
   return db.vorgaenge.map((v) => {
     const nf = v.nachfassen.filter((n) => n.status === 'offen').map((n) => n.faellig).sort()[0] ?? null;
-    return { id: v.id, nr: v.nr, titel: v.titel, status: v.status, prioritaet: v.prioritaet, erstellt: v.erstellt, kunde: KUNDEN[v.kunde_id].name,
+    return { id: v.id, nr: v.nr, titel: v.titel, bild: v.bild, status: v.status, vonKunde: vomKunden(v.nachrichten.filter((n) => !n.intern).at(-1) ?? {}), freigabeOffen: v.freigaben.some((f) => f.status === 'beim_kunden'), prioritaet: v.prioritaet, erstellt: v.erstellt, kunde: KUNDEN[v.kunde_id].name,
       nachfassen: nf, faellig: nf != null && nf <= heute(), statusText: STATUS_INTERN[v.status] };
   }).sort((x, y) => rang[x.prioritaet] - rang[y.prioritaet] || y.id - x.id);
 }
 
+const WEG = ['eingegangen', 'in_pruefung', 'richtpreis_entwurf', 'richtpreis_beim_kunden', 'beauftragt', 'projekt', 'abgeschlossen'];
 function neuerVorgang(kundeId, titel, beschreibung, status, erstellt, extra = {}) {
   const jahr = heute().slice(0, 4);
   const v = { id: naechsteId(), nr: `P-${jahr}-${pad(db.vorgaenge.length + 1, 4)}`, kunde_id: kundeId, titel, beschreibung, status, erstellt,
     prioritaet: 'normal', preis_von: null, preis_bis: null, preis_gueltig_bis: null, preis_annahmen: '', kundenhinweis: '',
-    eintraege: [], freigaben: [], nachrichten: [], nachfassen: [], historie: [], ...extra };
-  v.historie.push({ von: null, nach: 'eingegangen', wer: kundeId === 1 ? 'kunde-a' : 'kunde-b', zeit: `${erstellt}T09:00:00`, grund: '' });
-  if (status !== 'eingegangen') v.historie.push({ von: 'eingegangen', nach: status, wer: 'projektleitung', zeit: `${erstellt}T15:00:00`, grund: 'Beispieldaten, Zwischenschritte zusammengefasst.' });
+    bild: 'gestell', eintraege: [], freigaben: [], nachrichten: [], nachfassen: [], historie: [], ...extra };
+  const kunde = kundeId === 1 ? 'kunde-a' : 'kunde-b', ende = heute();
+  const weg = status === 'rueckfrage' ? ['eingegangen', 'in_pruefung', 'rueckfrage'] : WEG.slice(0, WEG.indexOf(status) + 1);
+  weg.forEach((nach, i) => {
+    const tag = plusTage(erstellt, [0, 1, 4, 5, 9, 11, 60][i]);
+    v.historie.push({ von: weg[i - 1] ?? null, nach, wer: ['eingegangen', 'beauftragt'].includes(nach) ? kunde : nach === 'richtpreis_entwurf' ? 'team' : 'projektleitung', zeit: `${tag > ende ? ende : tag}T${pad(8 + i)}:${pad((v.id * 11 + i * 17) % 60)}:00`, grund: '' });
+  });
   db.vorgaenge.push(v);
   return v;
 }
@@ -150,7 +158,7 @@ async function verarbeite() {
   for (const j of [...db.jobs].reverse()) {
     if (!['wartet', 'fehlgeschlagen', 'unklar'].includes(j.status)) continue;
     if (schalter('stopp')) { j.meldung = 'Angehalten durch Notfallschalter.'; continue; }
-    if (!schalter(ADAPTER[j.adapter].flag)) { j.meldung = 'Adapter ist abgeschaltet.'; continue; }
+    if (!schalter(ADAPTER[j.adapter].flag)) { j.meldung = 'Diese Anbindung ist abgeschaltet.'; continue; }
     const referenz = `SIM-${j.adapter.toUpperCase()}-${j.schluessel}`;
     if (j.status === 'unklar' && db.belege.includes(j.schluessel)) {
       j.status = 'erledigt'; j.meldung = `Nachgesehen: war bereits geschrieben (${referenz}).`;
@@ -163,10 +171,10 @@ async function verarbeite() {
     if (stoerung === 'fehler') {
       const ende = j.versuche >= MAX_VERSUCHE;
       j.status = ende ? 'eskaliert' : 'fehlgeschlagen';
-      j.meldung = ende ? `Nach ${j.versuche} Versuchen angehalten.` : `Versuch ${j.versuche} von ${MAX_VERSUCHE}: Simulierter Fehler, System nimmt keine Verbindung an.`;
+      j.meldung = ende ? `Nach ${j.versuche} Versuchen angehalten.` : `Versuch ${j.versuche} von ${MAX_VERSUCHE}: Das System nimmt keine Verbindung an (nachgestellt).`;
     } else {
       if (!db.belege.includes(j.schluessel)) db.belege.push(j.schluessel);
-      if (stoerung === 'timeout') { j.status = 'unklar'; j.meldung = 'Simulierter Abbruch nach dem Absenden. Beim nächsten Lauf wird zuerst nachgesehen.'; }
+      if (stoerung === 'timeout') { j.status = 'unklar'; j.meldung = 'Verbindung nach dem Absenden abgebrochen (nachgestellt). Beim nächsten Lauf wird zuerst nachgesehen, damit nichts doppelt entsteht.'; }
       else { j.status = 'erledigt'; j.meldung = referenz; }
     }
     await audit('system', `job.${j.status}`, j.schluessel);
@@ -341,7 +349,7 @@ export async function zuruecksetzen() {
   db = { zaehler: 0, vorgaenge: [], jobs: [], belege: [], stoerungen: {}, schalter: {}, audit: [] };
   const h = heute(), t = (n) => plusTage(h, n);
   const v1 = neuerVorgang(1, 'Umbau Förderband Linie 2', 'Verlängerung des Bands um 3.5 m inklusive neuer Abstützung. Konstruktion und Fertigungszeichnungen.', 'projekt', t(-48),
-    { prioritaet: 'hoch', preis_von: 18000, preis_bis: 23000, preis_gueltig_bis: t(10), preis_annahmen: 'Bestehender Antrieb kann weiterverwendet werden. Aufnahme vor Ort an einem Tag möglich.' });
+    { prioritaet: 'hoch', bild: 'foerderband', preis_von: 18000, preis_bis: 23000, preis_gueltig_bis: t(10), preis_annahmen: 'Bestehender Antrieb kann weiterverwendet werden. Aufnahme vor Ort an einem Tag möglich.' });
   const e = (art, titel, tage, erledigt, sichtbar) => v1.eintraege.push({ id: naechsteId(), art, titel, datum: t(tage), erledigt, sichtbar });
   e('meilenstein', 'Aufnahme vor Ort', -30, true, true);
   e('meilenstein', '3D-Konzept', -9, true, true);
@@ -355,14 +363,21 @@ export async function zuruecksetzen() {
   v1.nachrichten.push({ text: 'Abstützung 3 ist knapp bemessen, vor den Zeichnungen nochmals rechnen.', intern: true, autor: 'team', zeit: `${t(-3)}T16:40:00` });
   v1.nachfassen.push({ id: naechsteId(), text: 'Beim Kunden nach der Konzeptfreigabe fragen', faellig: t(-1), status: 'offen', notiz: '' });
   const v2 = neuerVorgang(1, 'Schutzgitter Palettierer', 'Neues Schutzgitter mit zwei Wartungstüren, Risikobeurteilung liegt bei uns vor.', 'richtpreis_beim_kunden', t(-15),
-    { preis_von: 6500, preis_bis: 8500, preis_gueltig_bis: t(21), preis_annahmen: 'Nur Konstruktion, ohne Fertigung und Montage. Masse gemäss Ihrem Layout.' });
+    { preis_von: 6500, preis_bis: 8500, preis_gueltig_bis: t(21), preis_annahmen: 'Nur Konstruktion, ohne Fertigung und Montage. Masse gemäss Ihrem Layout.', bild: 'schutzgitter' });
   v2.nachfassen.push({ id: naechsteId(), text: 'Rückmeldung zum Richtpreis einholen', faellig: t(5), status: 'offen', notiz: '' });
-  neuerVorgang(1, 'CAD-Unterstützung Ersatzteile', 'Für rund 40 Ersatzteile fehlen aktuelle Zeichnungen. Bitte Aufwand einschätzen.', 'eingegangen', t(-1));
+  neuerVorgang(1, 'CAD-Unterstützung Ersatzteile', 'Für rund 40 Ersatzteile fehlen aktuelle Zeichnungen. Bitte Aufwand einschätzen.', 'eingegangen', t(-1), { bild: 'ersatzteile' });
+  const v0 = neuerVorgang(1, 'Maschinengestell Prüfstand', 'Gestell für den neuen Motorenprüfstand, verwindungssteif, mit Aufspannplatte.', 'abgeschlossen', t(-160),
+    { bild: 'gestell', preis_von: 11000, preis_bis: 14000, preis_gueltig_bis: t(-120), preis_annahmen: 'Konstruktion, Berechnung und Werkstattzeichnungen.' });
+  for (const [titel, n] of [['Konzept', -140], ['Festigkeitsnachweis', -126], ['Werkstattzeichnungen', -108], ['Abnahme', -98]]) v0.eintraege.push({ id: naechsteId(), art: 'meilenstein', titel, datum: t(n), erledigt: true, sichtbar: true });
+  v0.freigaben.push({ id: naechsteId(), titel: 'Werkstattzeichnungen', beschreibung: 'Zeichnungssatz komplett.', status: 'erteilt', kommentar: 'Passt, danke.', entschieden_am: t(-106) });
   const v4 = neuerVorgang(2, 'Berechnung Kranbahnträger', 'Nachweis für eine Erhöhung der Traglast von 3.2 t auf 5 t.', 'richtpreis_entwurf', t(-9),
-    { prioritaet: 'hoch', preis_von: 9800, preis_bis: 14200, preis_gueltig_bis: t(30), preis_annahmen: 'Bestandspläne sind vollständig. Keine Materialprüfung enthalten.' });
+    { prioritaet: 'hoch', bild: 'kran', preis_von: 9800, preis_bis: 14200, preis_gueltig_bis: t(30), preis_annahmen: 'Bestandspläne sind vollständig. Keine Materialprüfung enthalten.' });
   v4.nachrichten.push({ text: 'Obergrenze enthält Puffer, weil die Bestandspläne alt sind.', intern: true, autor: 'team', zeit: `${t(-2)}T10:20:00` });
+  const v6 = neuerVorgang(2, 'Ölwanne Hydraulikaggregat', 'Auffangwanne für das Aggregat in Halle 3, begehbar und dicht.', 'rueckfrage', t(-4),
+    { bild: 'wanne', kundenhinweis: 'Welches Ölvolumen muss die Wanne aufnehmen, und gilt am Standort eine Gewässerschutzauflage?' });
+  v6.nachrichten.push({ text: 'Guten Tag, für den Richtpreis fehlt uns noch das Ölvolumen des Aggregats.', intern: false, autor: 'projektleitung', zeit: `${t(-3)}T14:05:00` });
   neuerVorgang(2, 'Treppenturm Aussen', 'Konstruktion eines Treppenturms über drei Geschosse.', 'beauftragt', t(-27),
-    { preis_von: 27000, preis_bis: 34000, preis_gueltig_bis: t(15), preis_annahmen: 'Konstruktion und Werkstattzeichnungen. Ohne Baueingabe.' });
+    { bild: 'treppenturm', preis_von: 27000, preis_bis: 34000, preis_gueltig_bis: t(15), preis_annahmen: 'Konstruktion und Werkstattzeichnungen. Ohne Baueingabe.' });
   await audit('system', 'daten.angelegt', 'Beispieldaten');
   sichere();
 }

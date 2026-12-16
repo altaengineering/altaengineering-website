@@ -1,12 +1,17 @@
 <!doctype html>
 <html lang="de-CH">
+<head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Offerte (Demo)</title>
-<link rel="stylesheet" href="druck.css">
-<link rel="icon" href="data:,">
+<link rel="stylesheet" href="dokument.css?v=4">
+<link rel="icon" href="../../favicon-32x32.png">
+</head>
+<body class="druckseite">
+<div class="leiste"><span>Demo mit Beispieldaten. Alle Firmen und Zahlen sind erfunden.</span><button type="button" id="drucken">Drucken oder als PDF speichern</button></div>
 <main id="blatt"></main>
-<script type="module" src="druck.js"></script>
+<script type="module" src="druck.js?v=4"></script>
+</body>
 </html>

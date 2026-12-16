@@ -415,6 +415,15 @@
  ]
 }
 </script>
+<style>
+.demo-karten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:1.6rem;margin-top:2rem}
+.demo-karte{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface);color:var(--text);text-decoration:none;transition:transform .2s,border-color .2s,box-shadow .2s}
+.demo-karte:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 18px 40px -18px rgba(16,32,47,.45)}
+.demo-karte img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}
+.demo-karte>div{display:flex;flex-direction:column;align-items:flex-start;gap:.6rem;flex:1;padding:1.4rem 1.5rem 1.6rem}
+.demo-karte h3{margin:0}.demo-karte p{margin:0 0 .6rem}.demo-karte .btn{margin-top:auto}
+@media (prefers-reduced-motion:reduce){.demo-karte{transition:none}.demo-karte:hover{transform:none}}
+</style>
 </head>
 <body id="top">
 
@@ -922,13 +931,19 @@
         <h2 id="demos-h">Zwei Demos direkt im Browser</h2>
         <p>Ohne Anmeldung, mit erfundenen Beispieldaten. Ihre Eingaben bleiben in Ihrem Browser.</p>
       </div>
-      <div class="rv">
-        <h3>Offerten- &amp; Kalkulations-Cockpit</h3>
-        <p>Positionen kalkulieren, die Marge vor dem Versand prüfen, Offertenversionen führen und fälliges Nachfassen im Blick behalten.</p>
-        <p><a class="btn btn-primary" href="demos/offerten-cockpit/">Cockpit öffnen <span class="arw">→</span></a></p>
-        <h3>Kundenportal: Projektansicht</h3>
-        <p>Konzept, wie das Kundenportal um Projekte erweitert werden kann: Anfrage, Richtpreis, Meilensteine, Freigaben und Nachrichten am Projekt.</p>
-        <p><a class="btn btn-primary" href="demos/projektansicht/">Projektansicht öffnen <span class="arw">→</span></a></p>
+      <div class="demo-karten rv">
+        <a class="demo-karte" href="demos/offerten-cockpit/">
+          <img src="demos/bilder/cockpit.webp" width="1280" height="800" loading="lazy" alt="Bildschirmfoto des Offerten-Cockpits: Kennzahlen, Aufgaben für heute und offerierte Beträge pro Monat.">
+          <div><h3>Offerten-Cockpit</h3>
+          <p>Kalkulieren, die Marge vor dem Versand sehen und keine Offerte beim Nachfassen vergessen.</p>
+          <span class="btn btn-primary">Cockpit ausprobieren <span class="arw">→</span></span></div>
+        </a>
+        <a class="demo-karte" href="demos/projektansicht/">
+          <img src="demos/bilder/portal.webp" width="1280" height="800" loading="lazy" alt="Bildschirmfoto des Kundenportals: 3D-Skizze eines Förderbands mit Terminen und Nachrichten, bereit zur Freigabe.">
+          <div><h3>Kundenportal mit Projekten</h3>
+          <p>Anfrage, Richtpreis, Freigabe und Nachrichten an einem Ort. Wechseln Sie zwischen der Sicht des Kunden und jener des Betriebs.</p>
+          <span class="btn btn-primary">Kundenportal ausprobieren <span class="arw">→</span></span></div>
+        </a>
       </div>
     </div>
   </section>

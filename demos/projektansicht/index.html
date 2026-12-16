@@ -1,32 +1,18 @@
 <!doctype html>
 <html lang="de-CH">
+<head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kundenportal: Projektansicht (Demo)</title>
-<link rel="stylesheet" href="app.css">
-<link rel="icon" href="data:,">
-<div class="demo-hinweis">Demo mit Beispieldaten. Alle Firmen und Zahlen sind erfunden. Daten bleiben in Ihrem Browser. Die Projektansicht ist ein Konzept und so noch nicht verfügbar.</div>
-<header class="kopf" id="kopf" hidden>
-  <a class="marke" href="#/">Kundenportal: Projektansicht</a>
-  <nav aria-label="Hauptnavigation" id="nav"></nav>
-  <label class="wechsel"><span>Rolle in der Demo</span><select id="benutzer"></select></label>
-  <button type="button" id="reset">Zurücksetzen</button>
-</header>
-<main id="inhalt" tabindex="-1"></main>
-<div id="meldung" role="status" aria-live="polite"></div>
-<dialog id="dialog">
-  <form method="dialog">
-    <h2 id="dialog-titel"></h2>
-    <p id="dialog-text"></p>
-    <div id="dialog-felder"></div>
-    <p class="fehler" id="dialog-fehler" role="alert"></p>
-    <div class="knoepfe">
-      <button value="nein" formnovalidate>Abbrechen</button>
-      <button value="ja" class="primaer" id="dialog-ok"></button>
-    </div>
-  </form>
-</dialog>
-<script type="module" src="app.js"></script>
+<title>Kundenportal (Demo) | Alta Engineering AG</title>
+<script src="../gemeinsam/theme.js?v=4"></script>
+<link rel="stylesheet" href="../gemeinsam/ui.css?v=4">
+<link rel="stylesheet" href="portal.css?v=4">
+<link rel="icon" href="../../favicon-32x32.png">
+</head>
+<body>
+<div id="app"><noscript>Diese Demo braucht JavaScript.</noscript></div>
+<script type="module" src="app.js?v=4"></script>
+</body>
 </html>
