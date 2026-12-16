@@ -806,3 +806,19 @@ Berechtigung für Workers-Deployment in diesem Account).
 - **Textsuche** (`POST /api/datenspur/suche`): Dateinamen, Freigabe-Links, Website- und Zugangsanfragen, Dokumentenlenkung, CAD-Kommentare, die letzten 2000 Protokolleinträge. Telefonnummern in jeder Schreibweise. Export als Textdatei für eine Auskunft nach DSG.
 - **Websuche:** nur fertige Suchlinks (Google, Bing, DuckDuckGo, GitHub), es wird nichts automatisch abgefragt.
 - Jede Suche steht im Aktivitätsprotokoll. Test: `node scripts/test-datenspur.mjs`.
+
+### Projekte im Portal (Dezember 2026)
+
+Reiter «Projekte» in `/portal`: Anfrage, Richtpreis, Zusage, Umsetzung und Abschluss mit Terminen, Dokumenten, Freigaben, Nachrichten und Verlauf.
+
+- Server: `src/projekte.js` (alle Regeln und Rechte), Oberflaeche: `public/projekte.js` und `public/projekte.css`, eingebunden in `portal.html`.
+- Daten: Cloudflare D1, Datenbank `alta-projekte`, Binding `DB`. Struktur in `migrations/`. Aenderungen als neue Datei anlegen und **vor** dem Deploy ausfuehren: `npx wrangler d1 migrations apply alta-projekte --remote`.
+- Dateien bleiben in B2 im Ordner des Kunden, in der Datenbank steht nur der Verweis.
+- Rollen: Geschaeftsleitung (`ADMIN_EMAILS`) sieht und darf alles. Zugeteilte Mitarbeitende sehen das Projekt mit internen Nachrichten und der internen Notiz, aber ohne Richtpreis, und koennen interne Termine und Nachrichten erfassen. Kunden (Hauptkontakt und weitere Kontakte) sehen nur ihre Projekte und nur ausdruecklich Freigegebenes. Fremde Projekte antworten wie nicht vorhandene (404).
+- Der Richtpreis ist nur im Status `anfrage` aenderbar. Die Zusage des Kunden startet nichts automatisch, die Geschaeftsleitung klickt «Projekt starten».
+- Eine Freigabe merkt sich die Pruefsumme der Datei. Wurde die Datei seither ersetzt, wird die Freigabe abgewiesen.
+- E-Mails an Kunden gehen nur hinaus, wenn der Haken im jeweiligen Dialog gesetzt ist. Entscheide, Anfragen und Nachrichten von Kunden gehen an `NOTIFY_EMAILS` und die Projektleitung.
+- Den Reiter sehen Kunden und Mitarbeitende erst, wenn sie an einem Projekt beteiligt sind.
+- Sicherung: naechtlich mit der KV-Sicherung (Feld `projekte`). Zurueckholen mit `scripts/restore-projekte.mjs`.
+- Test: `node scripts/test-projekte.mjs` (Node 24).
+- Bewusst nicht enthalten: Anbindung an ERP, Rechnungen oder Zeiterfassung.

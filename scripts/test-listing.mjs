@@ -42,7 +42,7 @@ const kv = () => {
 };
 const env = {
   B2_KEY_ID: "x", B2_APPLICATION_KEY: "y", B2_REGION: "eu-central-003", B2_BUCKET_NAME: "b", B2_ENDPOINT: "s3.example.test",
-  STORAGE_QUOTA_GB: "1", REQUESTS: kv(), SHARES: kv(), DMS: kv(), ACTIVITY: kv(),
+  STORAGE_QUOTA_GB: "100", REQUESTS: kv(), SHARES: kv(), DMS: kv(), ACTIVITY: kv(),
 };
 const call = (path, email = ADMIN) => worker.fetch(new Request("https://portal.test" + path, { headers: { "Cf-Access-Authenticated-User-Email": email } }), env);
 
@@ -66,7 +66,7 @@ j = await r.json();
 assert.equal(j.used, 1500 * 1000 + 1000 * 2000 + 5000 + 300);
 assert.equal(j.areas.dms.count, 1);
 assert.equal(j.areas.backups.size, 300);
-assert.equal(j.quota, 1 * GB);
+assert.equal(j.quota, 100 * GB);
 assert.equal(j.level, 0);
 assert.equal(j.folderCount, 2);
 

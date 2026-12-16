@@ -8,6 +8,7 @@ import { normalizeDomain, runSecurityCheck } from "./security-check.js";
 import { handleCad } from "./cad.js";
 import { handleShareView, isShareViewPath } from "./share-view.js";
 import { handleDatenspur } from "./datenspur.js";
+import { handleProjekte } from "./projekte.js";
 import { refreshStorage, describe as describeStorage, checkStorageAlert, getQuota, parseQuotaGb, setQuota } from "./storage.js";
 
 // Alta Engineering Kundenportal — Cloudflare Worker
@@ -344,6 +345,37 @@ function shareIsUsable(share) {
   if (!share || share.revoked) return false;
   if (share.expiresAt && new Date(share.expiresAt).getTime() < Date.now()) return false;
   return true;
+}
+
+// Datei aus B2 an den Browser weiterreichen. Die Berechtigung prueft immer die aufrufende Stelle.
+async function fileResponse(env, key, inline) {
+  const client = b2Client(env);
+  const objectUrl = bucketUrl(env) + "/" + key.split("/").map(encodeURIComponent).join("/");
+  const upstream = await client.fetch(objectUrl);
+  if (!upstream.ok) return json({ error: "Datei nicht gefunden." }, 404);
+  const headers = new Headers(upstream.headers);
+  const filename = key.split("/").pop();
+  // Ansehen im Browser nur fuer harmlose Typen (PDF, Bilder, Text). HTML oder SVG werden nie inline
+  // ausgeliefert, sie koennten Skripte enthalten. Alles andere kommt als Download.
+  const previewTypes = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", txt: "text/plain; charset=utf-8" };
+  const previewType = previewTypes[filename.split(".").pop().toLowerCase()];
+  if (inline && previewType) {
+    headers.set("Content-Type", previewType);
+    headers.set("Content-Disposition", `inline; filename="${filename.replace(/"/g, "")}"`);
+    headers.set("X-Content-Type-Options", "nosniff");
+    if (previewType.startsWith("text/")) headers.set("Content-Security-Policy", "default-src 'none'");
+  } else {
+    headers.set("Content-Disposition", `attachment; filename="${filename.replace(/"/g, "")}"`);
+  }
+  return new Response(upstream.body, { headers });
+}
+
+// Pruefsumme (ETag) einer Datei in B2, leer wenn es sie nicht gibt
+async function fileEtag(env, key) {
+  const res = await b2Client(env).fetch(bucketUrl(env) + "/" + key.split("/").map(encodeURIComponent).join("/"), { method: "HEAD" });
+  if (res.status === 404) return "";
+  if (!res.ok) throw new Error("B2 HEAD " + res.status);
+  return (res.headers.get("etag") || "").replace(/"/g, "");
 }
 
 function formatSize(bytes) {
@@ -871,25 +903,7 @@ export default {
       if (!admin && !key.startsWith(ownFolder + "/")) {
         return json({ error: "Keine Berechtigung fuer diese Datei." }, 403);
       }
-      const client = b2Client(env);
-      const objectUrl = bucketUrl(env) + "/" + key.split("/").map(encodeURIComponent).join("/");
-      const upstream = await client.fetch(objectUrl);
-      if (!upstream.ok) return json({ error: "Datei nicht gefunden." }, 404);
-      const headers = new Headers(upstream.headers);
-      const filename = key.split("/").pop();
-      // Ansehen im Browser nur fuer harmlose Typen (PDF, Bilder, Text). HTML oder SVG werden nie inline
-      // ausgeliefert, sie koennten Skripte enthalten. Alles andere kommt als Download.
-      const previewTypes = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", txt: "text/plain; charset=utf-8" };
-      const previewType = previewTypes[filename.split(".").pop().toLowerCase()];
-      if (url.searchParams.get("inline") === "1" && previewType) {
-        headers.set("Content-Type", previewType);
-        headers.set("Content-Disposition", `inline; filename="${filename.replace(/"/g, "")}"`);
-        headers.set("X-Content-Type-Options", "nosniff");
-        if (previewType.startsWith("text/")) headers.set("Content-Security-Policy", "default-src 'none'");
-      } else {
-        headers.set("Content-Disposition", `attachment; filename="${filename.replace(/"/g, "")}"`);
-      }
-      return new Response(upstream.body, { headers });
+      return fileResponse(env, key, url.searchParams.get("inline") === "1");
     }
 
     // Ganzen Ordner als ZIP: laedt alle Dateien einzeln aus B2 und packt sie im Arbeitsspeicher
@@ -1147,6 +1161,14 @@ export default {
     // --- Datenspur: eigene Daten rueckwaerts suchen (nur Admins), siehe src/datenspur.js ---
     const spurResponse = await handleDatenspur({ request, url, env, admin, email, json, listObjects, logActivity });
     if (spurResponse) return spurResponse;
+
+    // --- Projekte (/portal, Reiter «Projekte»): komplett in src/projekte.js ---
+    const projektResponse = await handleProjekte({
+      request, url, env, admin, email, json, isSafeKey, logActivity, sendMail,
+      isMitarbeiter: isMitarbeiterEmail(email), mitarbeiter: [...new Set(MITARBEITER_EMAILS)], notify: notifyList(env),
+      addAccess: addEmailToAccessPolicy, fileEtag: (key) => fileEtag(env, key), fileResponse: (key) => fileResponse(env, key, url.searchParams.get("inline") === "1"),
+    });
+    if (projektResponse) return projektResponse;
 
     // --- Dokumentenlenkung / DMS (/dms): komplett in src/dms.js ---
     const dmsResponse = await handleDms({

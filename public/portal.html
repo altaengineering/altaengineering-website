@@ -9,6 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
 <link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/projekte.css">
 <style>
 /* ===== Design-Tokens 1:1 von alta-engineering.ch uebernommen ===== */
 :root{
@@ -313,6 +314,7 @@ tbody tr:hover{background:var(--surface-2)}
     <h1>Kundenportal</h1>
     <div class="who" id="whoBox">Lade Nutzerinfo …</div>
     <div class="stat-row" id="statRow" style="display:none">
+      <div class="stat" data-goto="projects"><div class="num" id="statProjects">–</div><div class="lbl">Aktive Projekte</div></div>
       <div class="stat" data-goto="files"><div class="num" id="statFolders">–</div><div class="lbl">Kundenordner</div></div>
       <div class="stat" data-goto="requests"><div class="num" id="statInquiries">–</div><div class="lbl">Neue Website-Anfragen</div></div>
       <div class="stat" data-goto="requests"><div class="num" id="statRequests">–</div><div class="lbl">Offene Zugangsanfragen</div></div>
@@ -327,6 +329,7 @@ tbody tr:hover{background:var(--surface-2)}
 
     <nav class="tabs" id="tabBar" role="tablist" aria-label="Bereiche">
       <button type="button" role="tab" data-tab="files" aria-selected="true">📁 Dateien</button>
+      <button type="button" role="tab" data-tab="projects" aria-selected="false">📋 Projekte <span class="tbadge" id="badgeProjects" hidden></span></button>
       <button type="button" role="tab" data-tab="share" aria-selected="false">🔗 Teilen</button>
       <button type="button" role="tab" data-tab="requests" aria-selected="false">✉️ Anfragen <span class="tbadge" id="badgeRequests" hidden></span></button>
       <button type="button" role="tab" data-tab="tools" aria-selected="false">🧰 Werkzeuge</button>
@@ -415,6 +418,8 @@ tbody tr:hover{background:var(--surface-2)}
         <div class="empty" id="emptyState" style="display:none">Noch keine Dateien in diesem Ordner.</div>
       </div>
     </div>
+
+    <div class="panel" id="projectsPanel" data-tab="projects" style="display:none"><div class="empty">Lade Projekte …</div></div>
 
     <div class="panel" id="toolsPanel" data-tab="tools">
       <h2>Werkzeuge</h2>
@@ -557,6 +562,7 @@ tbody tr:hover{background:var(--surface-2)}
 })();
 </script>
 
+<script src="/projekte.js"></script>
 <script>
 (function(){
   var state = { email: null, isAdmin: false, ownFolder: null, currentFolder: null, folders: [], activeFileShares: 0, activeHandbuchShares: 0 };
@@ -606,13 +612,19 @@ tbody tr:hover{background:var(--surface-2)}
   }
 
   // ---------- Reiter ----------
-  var TABS = ['files', 'share', 'requests', 'tools', 'admin'];
-  var TAB_HASH = { files: 'dateien', share: 'teilen', requests: 'anfragen', tools: 'werkzeuge', admin: 'verwaltung' };
+  var TABS = ['files', 'projects', 'share', 'requests', 'tools', 'admin'];
+  var TAB_HASH = { files: 'dateien', projects: 'projekte', share: 'teilen', requests: 'anfragen', tools: 'werkzeuge', admin: 'verwaltung' };
   function tabAvailable(t){
     if (t === 'tools' || t === 'files') return true;
     var panels = document.querySelectorAll('.panel[data-tab="' + t + '"]');
     for (var i = 0; i < panels.length; i++) if (panels[i].style.display !== 'none') return true;
     return false;
+  }
+  // Adresse zeigt den Reiter und das offene Projekt, so fuehrt Neuladen an dieselbe Stelle zurueck.
+  var aktiverTab = 'files';
+  function setzeAdresse(){
+    var id = aktiverTab === 'projects' && AltaProjekte.offen();
+    try { history.replaceState(null, '', location.pathname + '#' + TAB_HASH[aktiverTab] + (id ? '/' + id : '')); } catch(e){}
   }
   function showTab(t, keepScroll){
     if (TABS.indexOf(t) < 0 || !tabAvailable(t)) t = 'files';
@@ -621,17 +633,19 @@ tbody tr:hover{background:var(--surface-2)}
       b.hidden = !tabAvailable(b.getAttribute('data-tab'));
       b.setAttribute('aria-selected', b.getAttribute('data-tab') === t ? 'true' : 'false');
     });
-    try { history.replaceState(null, '', '#' + TAB_HASH[t]); } catch(e){}
+    aktiverTab = t;
+    setzeAdresse();
     try { localStorage.setItem('portalTab', t); } catch(e){}
     if (!keepScroll) { var bar = document.getElementById('tabBar'); if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({behavior:'smooth'}); }
   }
   function initialTab(){
-    var h = (location.hash || '').replace('#', '');
+    if (AltaProjekte.start) return 'projects';
+    var h = (location.hash || '').replace('#', '').split('/')[0];
     for (var k in TAB_HASH) if (TAB_HASH[k] === h) return k;
     try { return localStorage.getItem('portalTab') || 'files'; } catch(e){ return 'files'; }
   }
   document.querySelectorAll('#tabBar [data-tab]').forEach(function(b){
-    b.addEventListener('click', function(){ showTab(b.getAttribute('data-tab')); });
+    b.addEventListener('click', function(){ startTab = null; showTab(b.getAttribute('data-tab')); });
   });
   document.querySelectorAll('.stat[data-goto]').forEach(function(st){
     st.addEventListener('click', function(){ showTab(st.getAttribute('data-goto')); document.getElementById('tabBar').scrollIntoView({behavior:'smooth'}); });
@@ -698,7 +712,22 @@ tbody tr:hover{background:var(--surface-2)}
       document.getElementById('sharesPanel').style.display = '';
       loadShares();
       refreshList();
-      showTab(startTab, true);
+      // Projekte: Admins immer, alle anderen erst, wenn sie an einem Projekt beteiligt sind.
+      var projektPanel = document.getElementById('projectsPanel');
+      if (me.isAdmin) projektPanel.style.display = '';
+      AltaProjekte.init(me, {
+        api: api, esc: esc, fmtDate: fmtDate, canPreview: canPreview, canView3d: canView3d,
+        adresse: function(){ if (aktiverTab === 'projects') setzeAdresse(); },
+        anzahl: function(n){ document.getElementById('statProjects').textContent = n; },
+        dateienNeu: refreshList
+      }).then(function(r){
+        if (!me.isAdmin && !r.projekte.length && !AltaProjekte.start) return;
+        projektPanel.style.display = '';
+        showTab(startTab === 'projects' ? 'projects' : aktiverTab, true);
+      }).catch(function(e){
+        projektPanel.innerHTML = '<h2>Projekte</h2><div class="empty">' + esc(e.message) + '</div>';
+      });
+      showTab(startTab || aktiverTab, true);
     });
   }
 
@@ -725,6 +754,7 @@ tbody tr:hover{background:var(--surface-2)}
           '<td class="meta">' + esc(i.topicLabel || '–') + '</td>' +
           '<td class="fname" style="white-space:pre-wrap;max-width:420px">' + esc(i.message) + '</td>' +
           '<td><div class="actions">' +
+            (i.projekt ? '<span class="meta">' + esc(i.projekt) + '</span>' : '<button class="iconbtn" data-inq-projekt="' + esc(i.id) + '">Als Projekt übernehmen</button>') +
             '<button class="iconbtn" data-inq-status="' + esc(i.id) + '" data-to="' + (i.status === 'neu' ? 'erledigt' : 'neu') + '">' + (i.status === 'neu' ? 'Erledigt' : 'Wieder öffnen') + '</button>' +
             '<button class="iconbtn danger" data-inq-del="' + esc(i.id) + '">Löschen</button>' +
           '</div></td>';
@@ -737,6 +767,12 @@ tbody tr:hover{background:var(--surface-2)}
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id: btn.getAttribute('data-inq-status'), status: btn.getAttribute('data-to') })
           }).then(loadInquiries).catch(function(e){ alert(e.message); });
+        });
+      });
+      rows.querySelectorAll('[data-inq-projekt]').forEach(function(btn){
+        btn.addEventListener('click', function(){
+          var i = res.inquiries.filter(function(x){ return x.id === btn.getAttribute('data-inq-projekt'); })[0];
+          AltaProjekte.ausAnfrage(i, function(){ loadInquiries(); showTab('projects'); });
         });
       });
       rows.querySelectorAll('[data-inq-del]').forEach(function(btn){
@@ -1359,6 +1395,7 @@ tbody tr:hover{background:var(--surface-2)}
 (function(){
   var STEPS = [
     { icon: '📁', title: 'Dateien', text: 'Im Reiter «Dateien» tauschst du Dateien mit uns aus: hineinziehen oder klicken zum Hochladen. Kund:innen sehen nur ihren eigenen Ordner, Admins sehen alle.' },
+    { icon: '📋', title: 'Projekte', text: 'Anfrage, Richtpreis, Termine, Dokumente, Freigaben und Nachrichten zu einem Projekt an einem Ort. Kund:innen sehen nur ihre eigenen Projekte und nur, was Alta freigibt.' },
     { icon: '🔗', title: 'Teilen', text: 'Bei jeder Datei auf «Teilen» klicken, Gültigkeit wählen, Link kopieren oder per E-Mail senden. Empfänger brauchen kein Login. Im Reiter «Teilen» siehst du alle Links und kannst sie zurückziehen.' },
     { icon: '🧰', title: 'Werkzeuge', text: 'Der 3D-Viewer zeigt CAD-Modelle im Browser, der Ingenieur-Rechner hilft bei Passungen, Gewichten, Biegebalken, Schrauben und Einheiten.' },
     { icon: '✉️', title: 'Anfragen', text: 'Admins sehen hier Nachrichten aus dem Kontaktformular und Zugangsanfragen. Die rote Zahl am Reiter zeigt, wie viel offen ist.' },

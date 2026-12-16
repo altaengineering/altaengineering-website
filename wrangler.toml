@@ -50,6 +50,15 @@ id = "d6c060376e6b41e0b42be7785c95c541"
 binding = "ACTIVITY"
 id = "1105b412e11d454da89ef261d7937e0b"
 
+# Projekte (Reiter «Projekte» in /portal, src/projekte.js): einzige SQL-Datenbank des Portals.
+# Aendert sich die Struktur: neue Datei in migrations/ anlegen und VOR dem Deploy ausfuehren:
+#   npx wrangler d1 migrations apply alta-projekte --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "alta-projekte"
+database_id = "7b847881-690a-4e8f-a087-80afeffc69bb"
+migrations_dir = "migrations"
+
 # Oeffentliche Variablen (duerfen im Klartext hier stehen).
 [vars]
 # Backblaze B2 (S3-kompatibler Speicher fuer die hochgeladenen Kundendateien

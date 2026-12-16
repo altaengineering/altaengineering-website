@@ -1,6 +1,8 @@
 import { gzipSync } from "fflate";
+import { sichereProjekte } from "./projekte.js";
 
-// Sicherung aller KV-Namespaces (REQUESTS, SHARES, DMS, ACTIVITY) als eine JSON-Datei, gzip-komprimiert.
+// Sicherung aller KV-Namespaces (REQUESTS, SHARES, DMS, ACTIVITY) und der Projekt-Datenbank (D1, Feld
+// "projekte") als eine JSON-Datei, gzip-komprimiert. Projekte zurueckholen: scripts/restore-projekte.mjs.
 //
 // Warum es das gibt: Die Daten der Dokumentenlenkung (Benutzer, Dokumente, Handbuecher), die
 // Freigabe-Links und die Zugangsanfragen liegen ausschliesslich in Cloudflare KV. Ohne diese Sicherung
@@ -49,6 +51,13 @@ export async function collectKv(env) {
       chunk.forEach((k, j) => { if (values[j] != null) entries.push({ key: k, value: values[j] }); });
     }
     out.namespaces[name] = { count: entries.length, entries };
+  }
+  try {
+    out.projekte = await sichereProjekte(env);
+  } catch (e) {
+    // Die KV-Sicherung soll trotzdem entstehen; "truncated" meldet sie im Aktivitaets-Log als unvollstaendig.
+    console.error("Projekte nicht gesichert:", e);
+    out.truncated = true;
   }
   return out;
 }
