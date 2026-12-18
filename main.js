@@ -78,3 +78,15 @@
     rv.forEach(function(el){ el.classList.add('in'); });
   }
 })();
+
+// Vorschau der neuen Website: Knopf unten rechts, führt nach /neu/.
+(function(){
+  if (location.pathname.indexOf('/neu/') === 0) return;
+  var a = document.createElement('a');
+  a.href = '/neu/';
+  a.textContent = 'Neue Seite';
+  a.setAttribute('aria-label', 'Vorschau der neuen Website ansehen');
+  a.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;padding:12px 18px;background:#111a24;color:#fff;' +
+    'font:600 15px/1.2 Inter,system-ui,sans-serif;text-decoration:none;border:1px solid #111a24;box-shadow:0 2px 8px rgba(0,0,0,.18)';
+  (document.body || document.documentElement).appendChild(a);
+})();
